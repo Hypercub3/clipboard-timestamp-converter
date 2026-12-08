@@ -10,6 +10,7 @@ Built entirely with Python's standard library (`ctypes` Win32 APIs and `tkinter`
 - **Python:** 3.10+ (standard library only, including `tkinter` for the Scratchpad and Custom Format dialogs)
 
 Launch the taskbar icon in any of these ways:
+- Double-click **`ClipboardTimestampConverter.exe`** (native Windows launcher with embedded app icon; launches silently via `pythonw.exe` and forwards CLI arguments)
 - Double-click **`run.bat`** (starts silently via `pythonw.exe`; passing CLI arguments to `run.bat` runs in the console instead)
 - Double-click **`run_background.vbs`**
 - Run `pythonw watcher.py`
@@ -129,7 +130,10 @@ python scratchpad_ui.py --ignore-apps-dialog  # Open App Ignore Wildcard List ed
 | `clipboard_win.py` | Win32 `ctypes` Unicode clipboard read/write and sequence-number helpers |
 | `config.py` | `config.json` persistence (`AppConfig`) and Windows Startup script management |
 | `scratchpad_ui.py` | Tkinter Quick Test / Scratchpad window and Custom Format dialog |
-| `run.bat` / `run_background.vbs` | Windows launchers for silent taskbar startup |
+| `ClipboardTimestampConverter.exe` | Native Windows `.exe` launcher with embedded clock icon |
+| `app.ico` | Multi-resolution Windows app icon (16×16 through 256×256) used by the `.exe` launcher and UI windows |
+| `build_launcher.py` | Zero-dependency script to regenerate `app.ico` and recompile `ClipboardTimestampConverter.exe` |
+| `run.bat` / `run_background.vbs` | Windows script launchers for silent taskbar startup |
 | `test_converter.py` / `test_app.py` | Unit tests for regex conversion, config persistence, watcher modes, and tray helpers |
 
 ## Running Tests

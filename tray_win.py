@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import converter as converter_mod
-from config import APP_DIR, MAX_CUSTOM_FORMATS, AppConfig, is_startup_enabled, set_startup_enabled
+from config import APP_DIR, ICON_PATH, MAX_CUSTOM_FORMATS, AppConfig, is_startup_enabled, set_startup_enabled
 from watcher import is_app_ignored
 
 if TYPE_CHECKING:
@@ -71,6 +71,11 @@ TPM_RIGHTBUTTON = 0x0002
 # GDI / Icon constants
 DIB_RGB_COLORS = 0
 BI_RGB = 0
+IMAGE_ICON = 1
+LR_LOADFROMFILE = 0x00000010
+LR_DEFAULTSIZE = 0x00000040
+
+APP_USER_MODEL_ID = "ClipboardTimestampConverter.App"
 
 CREATE_NO_WINDOW = 0x08000000
 
@@ -290,6 +295,16 @@ _user32.TrackPopupMenuEx.restype = wintypes.BOOL
 _user32.CreateIconIndirect.argtypes = [ctypes.POINTER(ICONINFO)]
 _user32.CreateIconIndirect.restype = wintypes.HICON
 
+_user32.LoadImageW.argtypes = [
+    wintypes.HINSTANCE,
+    wintypes.LPCWSTR,
+    wintypes.UINT,
+    ctypes.c_int,
+    ctypes.c_int,
+    wintypes.UINT,
+]
+_user32.LoadImageW.restype = wintypes.HANDLE
+
 _user32.DestroyIcon.argtypes = [wintypes.HICON]
 _user32.DestroyIcon.restype = wintypes.BOOL
 
@@ -301,6 +316,10 @@ _user32.UnregisterHotKey.restype = wintypes.BOOL
 
 _shell32.Shell_NotifyIconW.argtypes = [wintypes.DWORD, ctypes.POINTER(NOTIFYICONDATAW)]
 _shell32.Shell_NotifyIconW.restype = wintypes.BOOL
+
+if hasattr(_shell32, "SetCurrentProcessExplicitAppUserModelID"):
+    _shell32.SetCurrentProcessExplicitAppUserModelID.argtypes = [wintypes.LPCWSTR]
+    _shell32.SetCurrentProcessExplicitAppUserModelID.restype = ctypes.c_long
 
 _gdi32.CreateDIBSection.argtypes = [
     wintypes.HDC, ctypes.POINTER(BITMAPINFOHEADER), wintypes.UINT,
@@ -413,6 +432,15 @@ def create_clock_icon(
     if not hicon:
         raise OSError("CreateIconIndirect failed")
     return hicon
+
+
+def load_app_icon(size: int = 0) -> wintypes.HICON | None:
+    """Load the bundled app.ico file as a Win32 HICON, or return None if unavailable."""
+    if not ICON_PATH.exists():
+        return None
+    flags = LR_LOADFROMFILE | (LR_DEFAULTSIZE if size <= 0 else 0)
+    handle = _user32.LoadImageW(None, str(ICON_PATH), IMAGE_ICON, size, size, flags)
+    return wintypes.HICON(handle) if handle else None
 
 
 def _truncate(text: str, limit: int = 38) -> str:
@@ -1155,6 +1183,11 @@ class TrayApp:
         return int(_user32.DefWindowProcW(hwnd, msg, wparam, lparam))
 
     def run(self) -> int:
+        try:
+            _shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
+        except Exception:
+            pass
+
         ERROR_ALREADY_EXISTS = 183
         self._mutex = _kernel32.CreateMutexW(None, False, self.MUTEX_NAME)
         if ctypes.get_last_error() == ERROR_ALREADY_EXISTS:
@@ -1163,10 +1196,15 @@ class TrayApp:
                 self._mutex = None
             return 0
 
+        app_icon_lg = load_app_icon(32)
+        app_icon_sm = load_app_icon(16)
+
         wc = WNDCLASSEXW()
         wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
         wc.lpfnWndProc = self._wndproc
         wc.hInstance = self._hinst
+        wc.hIcon = app_icon_lg or self._icons["auto"]
+        wc.hIconSm = app_icon_sm or self._icons["auto"]
         wc.lpszClassName = self.CLASS_NAME
         _user32.RegisterClassExW(ctypes.byref(wc))
 
@@ -1182,6 +1220,10 @@ class TrayApp:
             None,
         )
         if not self.hwnd:
+            if app_icon_lg:
+                _user32.DestroyIcon(app_icon_lg)
+            if app_icon_sm:
+                _user32.DestroyIcon(app_icon_sm)
             return 1
 
         self._add_tray_icon()
@@ -1203,6 +1245,10 @@ class TrayApp:
             for hicon in self._icons.values():
                 _user32.DestroyIcon(hicon)
             self._icons.clear()
+            if app_icon_lg:
+                _user32.DestroyIcon(app_icon_lg)
+            if app_icon_sm:
+                _user32.DestroyIcon(app_icon_sm)
             _user32.UnregisterClassW(self.CLASS_NAME, self._hinst)
             if self._mutex:
                 _kernel32.CloseHandle(self._mutex)

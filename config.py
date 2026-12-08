@@ -12,6 +12,8 @@ from converter import DEFAULT_OUTPUT_FORMAT, FORMAT_PRESETS
 
 APP_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = APP_DIR / "config.json"
+ICON_PATH = APP_DIR / "app.ico"
+LAUNCHER_PATH = APP_DIR / "ClipboardTimestampConverter.exe"
 STARTUP_SCRIPT_NAME = "ClipboardTimestampConverter.vbs"
 VALID_OUTPUT_MODES = ("replace", "isolate", "prefix")
 MAX_CUSTOM_FORMATS = 5

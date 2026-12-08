@@ -10,7 +10,7 @@ from unittest import mock
 
 import clipboard_win
 import watcher as watcher_mod
-from config import MAX_CUSTOM_FORMATS, AppConfig
+from config import ICON_PATH, LAUNCHER_PATH, MAX_CUSTOM_FORMATS, AppConfig
 from tray_win import (
     ID_CLEAR_IGNORE_APPS,
     ID_IGNORE_ITEM_BASE,
@@ -20,6 +20,7 @@ from tray_win import (
     TrayApp,
     _user32,
     create_clock_icon,
+    load_app_icon,
 )
 
 
@@ -247,6 +248,14 @@ class TestConfigAndWatcher(unittest.TestCase):
     def test_win32_icon_creation(self) -> None:
         hicon = create_clock_icon((30, 120, 215), badge_rgb=(255, 220, 40))
         self.assertTrue(bool(hicon))
+        self.assertTrue(bool(_user32.DestroyIcon(hicon)))
+
+    def test_app_ico_and_launcher_exe(self) -> None:
+        self.assertTrue(ICON_PATH.exists(), f"Missing app icon: {ICON_PATH}")
+        self.assertTrue(LAUNCHER_PATH.exists(), f"Missing launcher executable: {LAUNCHER_PATH}")
+        hicon = load_app_icon(32)
+        self.assertIsNotNone(hicon)
+        assert hicon is not None
         self.assertTrue(bool(_user32.DestroyIcon(hicon)))
 
     def test_wildcard_app_ignore_matching(self) -> None:

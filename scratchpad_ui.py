@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import importlib
 import sys
 import tkinter as tk
@@ -11,8 +12,28 @@ from tkinter import ttk
 
 import converter as converter_mod
 from clipboard_win import get_clipboard_text, list_running_window_apps, set_clipboard_text
-from config import AppConfig, clean_ignore_apps
+from config import ICON_PATH, AppConfig, clean_ignore_apps
 from watcher import is_app_ignored
+
+APP_USER_MODEL_ID = "ClipboardTimestampConverter.App"
+
+
+def _set_windows_app_id() -> None:
+    """Register an explicit AppUserModelID so Windows displays our app icon on the taskbar."""
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
+    except Exception:
+        pass
+
+
+def _apply_window_icon(root: tk.Tk) -> None:
+    """Apply app.ico to a Tkinter window (title bar and taskbar)."""
+    if not ICON_PATH.exists():
+        return
+    try:
+        root.iconbitmap(default=str(ICON_PATH))
+    except tk.TclError:
+        pass
 
 SAMPLE_TEXT = (
     "WIN_20210429_19_12_23_Pro.jpg\n"
@@ -34,7 +55,9 @@ JOINER_LABELS = [
 
 def run_custom_format_dialog(current_format: str) -> int:
     """Show a small dialog for entering a custom output format; prints chosen format to stdout."""
+    _set_windows_app_id()
     root = tk.Tk()
+    _apply_window_icon(root)
     root.title("Custom Timestamp Format")
     root.resizable(False, False)
     root.attributes("-topmost", True)
@@ -114,7 +137,9 @@ def run_scratchpad() -> int:
     """Open an interactive Quick Test / Scratchpad window."""
     cfg = AppConfig.load()
 
+    _set_windows_app_id()
     root = tk.Tk()
+    _apply_window_icon(root)
     root.title("Timestamp Converter — Quick Test Scratchpad")
     root.geometry("760x540")
     root.minsize(600, 420)
@@ -285,7 +310,9 @@ def run_ignore_apps_dialog() -> int:
     cfg = AppConfig.load()
     running_apps = list_running_window_apps()
 
+    _set_windows_app_id()
     root = tk.Tk()
+    _apply_window_icon(root)
     root.title("Ignore Apps Filter — Wildcard List")
     root.geometry("540x430")
     root.minsize(440, 340)
